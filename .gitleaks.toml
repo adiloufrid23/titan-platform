@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Identifiants publics du simulateur et des environnements jetables"
+regexes = ['''titan-demo''', '''demo-(app|owner|ro|kind-key)''', '''secret-de-test''']

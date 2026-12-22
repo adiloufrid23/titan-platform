@@ -1,0 +1,11 @@
+-r services/payment-api/requirements.txt
+-r aiops/requirements.txt
+pyspark>=4.0,<5
+pytest>=8,<10
+httpx2>=2
+httpx>=0.28
+ruff>=0.8
+yamllint>=1.35
+ansible-core>=2.18
+ansible-lint>=25
+checkov>=3.2

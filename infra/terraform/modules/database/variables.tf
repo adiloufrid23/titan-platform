@@ -1,0 +1,9 @@
+variable "name" { type = string }
+variable "region" { type = string }
+variable "network_id" { type = string }
+variable "private_services_ready" { type = string }
+variable "workload_pool" { type = string }
+variable "tier" { type = string }
+variable "high_availability" { type = bool }
+variable "retained_backups" { type = number }
+variable "deletion_protection" { type = bool }

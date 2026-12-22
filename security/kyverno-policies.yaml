@@ -1,0 +1,21 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata: {name: titan-supply-chain}
+spec:
+  background: true
+  rules:
+    - name: images-from-artifactory-only
+      match: {any: [{resources: {kinds: [Pod], namespaces: [titan]}}]}
+      validate:
+        failureAction: Enforce
+        message: "Seules les images d'Artifactory sont autorisées."
+        pattern:
+          spec:
+            containers: [{image: "artifactory.example.com/*:*"}]
+    - name: verify-signature
+      match: {any: [{resources: {kinds: [Pod], namespaces: [titan]}}]}
+      verifyImages:
+        - imageReferences: ["artifactory.example.com/titan-docker/*"]
+          failureAction: Enforce
+          attestors:
+            - entries: [{keys: {secret: {name: cosign-public-key, namespace: kyverno}}}]

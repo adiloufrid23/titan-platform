@@ -1,0 +1,22 @@
+[Unit]
+Description=TITAN {{ item.name }}
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image={{ podman_app_registry }}/{{ item.name }}:{{ podman_app_version }}
+EnvironmentFile=/etc/titan/titan.env
+PublishPort={{ item.publish }}
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+UserNS=auto
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

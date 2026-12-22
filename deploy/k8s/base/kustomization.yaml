@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: titan
+resources: [platform.yaml, deployments.yaml, network-policies.yaml, ../../../database/postgres]
+labels: [{pairs: {app.kubernetes.io/part-of: titan}}]
+configMapGenerator:
+  - name: titan-config
+    literals: [LOG_LEVEL=INFO, "KAFKA_BOOTSTRAP=kafka:9092", KAFKA_REPLICATION=1]

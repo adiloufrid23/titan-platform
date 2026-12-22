@@ -1,0 +1,13 @@
+{
+  "policy": {
+    "description": "Logs TITAN : lecture seule à 7 jours, suppression à 30 jours",
+    "default_state": "hot",
+    "states": [
+      {"name": "hot", "actions": [], "transitions": [{"state_name": "warm", "conditions": {"min_index_age": "7d"}}]},
+      {"name": "warm", "actions": [{"read_only": {}}, {"force_merge": {"max_num_segments": 1}}],
+       "transitions": [{"state_name": "delete", "conditions": {"min_index_age": "30d"}}]},
+      {"name": "delete", "actions": [{"delete": {}}], "transitions": []}
+    ],
+    "ism_template": [{"index_patterns": ["titan-logs-*"], "priority": 100}]
+  }
+}

@@ -1,0 +1,67 @@
+# Tout est fermé par défaut, puis chaque flux légitime est ouvert explicitement.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-ingress}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: payment-api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {titan.io/api-client: "true"}}
+        - namespaceSelector: {matchLabels: {titan.io/role: ingress}}
+        - namespaceSelector: {matchLabels: {titan.io/role: monitoring}}
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: processor-metrics}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: payment-processor}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {titan.io/role: monitoring}}}]
+      ports: [{port: 9100}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tcp-gateway}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: tcp-gateway}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {titan.io/role: ingress}}}]
+      ports: [{port: 7000}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: payment-api}}}]
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: db-clients}
+spec:
+  podSelector: {matchLabels: {titan.io/db-client: "true"}}
+  policyTypes: [Egress]
+  egress: [{ports: [{port: 5432}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: kafka-clients}
+spec:
+  podSelector: {matchLabels: {titan.io/kafka-client: "true"}}
+  policyTypes: [Egress]
+  egress: [{ports: [{port: 9092}]}]

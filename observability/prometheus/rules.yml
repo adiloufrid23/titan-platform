@@ -1,0 +1,66 @@
+groups:
+  - name: slo-recording
+    rules:
+      - record: titan:http_error_ratio:rate5m
+        expr: >-
+          (sum(rate(titan_http_requests_total{route=~"/v1/.*",status=~"5.."}[5m])) or vector(0))
+          / sum(rate(titan_http_requests_total{route=~"/v1/.*"}[5m]))
+      - record: titan:http_error_ratio:rate1h
+        expr: >-
+          (sum(rate(titan_http_requests_total{route=~"/v1/.*",status=~"5.."}[1h])) or vector(0))
+          / sum(rate(titan_http_requests_total{route=~"/v1/.*"}[1h]))
+      - record: titan:http_latency_p95:rate5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(titan_http_request_duration_seconds_bucket{route=~"/v1/.*"}[5m])))
+
+  - name: titan-alerts
+    rules:
+      # SLO 99,9 %. Vitesse 14,4 = 2 % du budget mensuel brûlé en une heure.
+      # Deux fenêtres : la longue confirme, la courte coupe l'alerte dès le rétablissement.
+      - alert: ApiErrorBudgetBurn
+        expr: titan:http_error_ratio:rate1h > 14.4 * 0.001 and titan:http_error_ratio:rate5m > 14.4 * 0.001
+        for: 2m
+        labels: {severity: critical, service: payment-api}
+        annotations:
+          summary: "Budget d'erreur consommé trop vite ({{ $value | humanizePercentage }} d'erreurs)"
+          runbook: RB-01-api-errors
+      - alert: ApiLatencyHigh
+        expr: titan:http_latency_p95:rate5m > 0.5
+        for: 5m
+        labels: {severity: warning, service: payment-api}
+        annotations: {summary: "p95 à {{ $value | humanizeDuration }} (objectif 500 ms)", runbook: RB-02-api-latency}
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical, service: "{{ $labels.job }}"}
+        annotations: {summary: "{{ $labels.job }} ne répond plus", runbook: RB-03-service-down}
+      - alert: PaymentsStuck
+        expr: titan_payments_stuck > 0
+        for: 1m
+        labels: {severity: critical, service: payment-processor}
+        annotations: {summary: "{{ $value }} paiements en attente depuis plus de 5 minutes", runbook: RB-04-payments-stuck}
+      - alert: OutboxBacklog
+        expr: titan_payments_outbox_backlog > 500
+        for: 2m
+        labels: {severity: warning, service: payment-processor}
+        annotations: {summary: "{{ $value }} événements non publiés", runbook: RB-04-payments-stuck}
+      - alert: KafkaConsumerLag
+        expr: sum by (consumergroup, topic) (kafka_consumergroup_lag{consumergroup="titan-settlement"}) > 1000
+        for: 3m
+        labels: {severity: warning, service: kafka}
+        annotations: {summary: "Retard de {{ $value }} messages sur {{ $labels.topic }}", runbook: RB-05-kafka-lag}
+      - alert: DeadLetterReceived
+        expr: increase(titan_dlq_messages_total[10m]) > 0
+        labels: {severity: warning, service: payment-processor}
+        annotations: {summary: "Messages illisibles envoyés en DLQ", runbook: RB-06-dlq}
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels: {severity: warning, service: postgres}
+        annotations: {summary: "{{ $value | humanizePercentage }} des connexions utilisées", runbook: RB-07-postgres}
+      - alert: FraudSpike
+        expr: >-
+          sum(rate(titan_payments_processed_total{outcome="REJECTED"}[5m]))
+          / sum(rate(titan_payments_processed_total[5m])) > 0.2
+        for: 5m
+        labels: {severity: warning, service: payment-processor}
+        annotations: {summary: "{{ $value | humanizePercentage }} de rejets", runbook: RB-08-rejections}

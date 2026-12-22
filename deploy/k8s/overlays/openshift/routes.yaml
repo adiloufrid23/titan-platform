@@ -1,0 +1,11 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: payment-api
+  annotations: {haproxy.router.openshift.io/timeout: 10s, haproxy.router.openshift.io/rate-limit-connections: "true", haproxy.router.openshift.io/rate-limit-connections.rate-http: "200"}
+spec:
+  host: titan.apps.example.com
+  path: /v1
+  to: {kind: Service, name: payment-api, weight: 100}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

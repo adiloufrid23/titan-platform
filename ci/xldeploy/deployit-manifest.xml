@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @VERSION@ est remplacé par package.sh. Les {{...}} viennent des dictionnaires d'environnement XL Deploy. -->
+<udm.DeploymentPackage version="@VERSION@" application="Applications/TITAN/titan-platform">
+  <orchestrator>
+    <value>sequential-by-deployment-group</value>
+  </orchestrator>
+  <deployables>
+    <k8s.ResourcesFile name="titan-manifests" file="manifests/titan.yaml">
+      <scanPlaceholders>true</scanPlaceholders>
+      <deploymentGroup>1</deploymentGroup>
+    </k8s.ResourcesFile>
+    <smoketest.HttpRequestTest name="api-health">
+      <url>https://{{titan.host}}/health/live</url>
+      <expectedResponseText>UP</expectedResponseText>
+      <noOfRetries>10</noOfRetries>
+      <retryWaitInterval>6</retryWaitInterval>
+    </smoketest.HttpRequestTest>
+  </deployables>
+</udm.DeploymentPackage>

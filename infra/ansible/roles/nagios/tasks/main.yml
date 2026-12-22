@@ -1,0 +1,36 @@
+- name: Installer Nagios
+  ansible.builtin.package:
+    name: nagios4-core
+    state: present
+  when: nagios_install
+
+- name: Dossiers
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["{{ nagios_etc }}/titan.d", "{{ nagios_plugins }}"]
+
+- name: Plugins TITAN
+  ansible.builtin.copy:
+    src: "{{ nagios_source }}/plugins/"
+    dest: "{{ nagios_plugins }}/"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configuration
+  ansible.builtin.copy:
+    src: "{{ nagios_source }}/{{ item }}"
+    dest: "{{ nagios_etc }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [nagios.cfg, resource.cfg, titan.d/titan.cfg]
+  notify: Redémarrer Nagios
+
+- name: Valider la configuration avant tout redémarrage
+  ansible.builtin.command: nagios4 -v {{ nagios_etc }}/nagios.cfg
+  changed_when: false

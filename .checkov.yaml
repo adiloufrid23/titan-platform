@@ -1,0 +1,37 @@
+# Exceptions justifiées. Toute nouvelle entrée doit expliquer pourquoi.
+compact: true
+quiet: true
+skip-check:
+  # Faux positifs : Checkov ne lit pas les blocs `dynamic "database_flags"`.
+  - CKV_GCP_51
+  - CKV_GCP_52
+  - CKV_GCP_53
+  - CKV_GCP_54
+  - CKV_GCP_108
+  - CKV_GCP_109
+  - CKV_GCP_110
+  - CKV2_GCP_13
+  # Faux positif : ssl_mode = ENCRYPTED_ONLY impose TLS, Checkov attend l'ancien require_ssl.
+  - CKV_GCP_6
+  # Le tag est dans l'argument PYTHON_IMAGE (python:3.12-slim), que Checkov ne résout pas.
+  - CKV_DOCKER_7
+  # Journaliser chaque requête SQL écrirait des données bancaires dans les logs. pgAudit couvre DDL et rôles.
+  - CKV_GCP_111
+  # PostgreSQL 16 choisi volontairement, montée de version à planifier.
+  - CKV_GCP_79
+  # Dataplane V2 applique déjà les NetworkPolicies.
+  - CKV_GCP_12
+  # Le pool par défaut est supprimé ; ces réglages sont portés par le pool "app".
+  - CKV_GCP_69
+  # Dépend de l'annuaire Google Workspace de l'organisation.
+  - CKV_GCP_65
+  # Pas d'IPv6 dans ce VPC.
+  - CKV_GCP_76
+  # Les journaux d'audit Cloud remplacent les anciens logs d'accès de bucket.
+  - CKV_GCP_62
+  # Aucune règle d'entrée : le VPC refuse déjà tout trafic entrant par défaut.
+  - CKV2_GCP_18
+  # Kubernetes : digest posé par le pipeline, secrets lus en variables d'environnement, UID choisi par OpenShift.
+  - CKV_K8S_43
+  - CKV_K8S_35
+  - CKV_K8S_40

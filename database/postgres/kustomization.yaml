@@ -1,0 +1,14 @@
+# Les migrations vivent à un seul endroit : ce dossier est à la fois monté par Compose
+# et empaqueté en ConfigMap pour le Job Kubernetes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: titan
+resources: [migration-job.yaml]
+configMapGenerator:
+  - name: titan-migrations
+    files:
+      - migrate.sh
+      - create_logins.sh
+      - migrations/V001__core_schema.sql
+      - migrations/V002__ledger_guards.sql
+      - migrations/V003__roles_and_seed.sql

@@ -1,0 +1,14 @@
+[tool.pytest.ini_options]
+pythonpath = ["services/payment-api", "services/payment-processor", "services/tcp-gateway", "services/itsm-mock", "aiops", "batch/spark"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "C4"]
+ignore = ["B008"] # Depends()/Header() en valeur par défaut : idiome FastAPI
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]

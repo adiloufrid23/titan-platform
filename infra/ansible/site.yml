@@ -1,0 +1,16 @@
+- name: Socle de sécurité commun
+  hosts: all
+  become: true
+  roles: [hardening, ops_tools]
+
+- name: Serveurs applicatifs (Podman, sans Kubernetes)
+  hosts: titan_app
+  become: true
+  serial: 1 # un serveur à la fois : le service reste disponible
+  max_fail_percentage: 0
+  roles: [podman_app]
+
+- name: Supervision
+  hosts: titan_monitoring
+  become: true
+  roles: [nagios]

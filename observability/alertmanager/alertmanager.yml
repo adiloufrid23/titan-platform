@@ -1,0 +1,16 @@
+route:
+  receiver: itsm
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+inhibit_rules:
+  # Si un service est arrêté, ses alertes secondaires n'apportent rien.
+  - source_matchers: [alertname="TargetDown"]
+    target_matchers: [severity="warning"]
+    equal: [service]
+receivers:
+  - name: itsm
+    webhook_configs:
+      - url: http://itsm-bridge:8095/alerts
+        send_resolved: true

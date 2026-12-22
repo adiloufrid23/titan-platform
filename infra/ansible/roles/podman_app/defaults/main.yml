@@ -1,0 +1,5 @@
+podman_app_registry: "{{ titan_registry }}"
+podman_app_version: "{{ titan_version }}"
+podman_app_services:
+  - {name: payment-api, port: 8080, publish: "127.0.0.1:8080:8080"}
+  - {name: payment-processor, port: 9100, publish: "127.0.0.1:9100:9100"}

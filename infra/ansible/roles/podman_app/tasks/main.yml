@@ -1,0 +1,45 @@
+- name: Installer Podman
+  ansible.builtin.package:
+    name: podman
+    state: present
+
+- name: Dossiers de configuration
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: [/etc/titan, /etc/containers/systemd]
+
+- name: Variables d'environnement applicatives
+  ansible.builtin.template:
+    src: titan.env.j2
+    dest: /etc/titan/titan.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Redémarrer les services
+
+- name: Unités Quadlet (Podman piloté par systemd)
+  ansible.builtin.template:
+    src: app.container.j2
+    dest: "/etc/containers/systemd/{{ item.name }}.container"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ podman_app_services }}"
+  loop_control: {label: "{{ item.name }}"}
+  notify: Redémarrer les services
+
+- name: Appliquer les changements avant le contrôle de santé
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre que l'API réponde avant de passer au serveur suivant
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8080/health/ready
+  register: podman_app_health
+  until: podman_app_health.status == 200
+  retries: 30
+  delay: 2

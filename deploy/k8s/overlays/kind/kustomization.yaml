@@ -1,0 +1,16 @@
+# Cluster local jetable : PostgreSQL et Kafka tournent dans le cluster, secrets de démonstration.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: titan
+resources: [../../base, backends.yaml]
+images:
+  - {name: titan/payment-api, newTag: dev}
+  - {name: titan/payment-processor, newTag: dev}
+  - {name: titan/tcp-gateway, newTag: dev}
+secretGenerator:
+  - name: titan-app
+    literals:
+      - DATABASE_URL=postgresql://titan_svc:demo-app@postgres:5432/titan
+      - API_KEY=demo-kind-key
+  - name: titan-db-admin
+    literals: [PGHOST=postgres, PGDATABASE=titan, PGUSER=titan_owner, PGPASSWORD=demo-owner, APP_DB_PASSWORD=demo-app, READONLY_DB_PASSWORD=demo-ro]

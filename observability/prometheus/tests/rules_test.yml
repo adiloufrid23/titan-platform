@@ -1,0 +1,50 @@
+rule_files: [../rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: 5 % d'erreurs déclenche l'alerte de budget
+    interval: 1m
+    input_series:
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="202"}', values: "0+95x70"}
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="503"}', values: "0+5x70"}
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: ApiErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, service: payment-api}
+            exp_annotations: {summary: "Budget d'erreur consommé trop vite (5% d'erreurs)", runbook: RB-01-api-errors}
+  - name: une panne terminée ne réveille personne
+    interval: 1m
+    input_series:
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="202"}', values: "0+100x90"}
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="503"}', values: "0+20x30 600x60"}
+    alert_rule_test:
+      - {eval_time: 45m, alertname: ApiErrorBudgetBurn, exp_alerts: []}
+  - name: les erreurs client 4xx ne consomment pas le budget
+    interval: 1m
+    input_series:
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="422"}', values: "0+50x70"}
+      - {series: 'titan_http_requests_total{route="/v1/payments",status="202"}', values: "0+50x70"}
+    alert_rule_test:
+      - {eval_time: 65m, alertname: ApiErrorBudgetBurn, exp_alerts: []}
+  - name: paiements bloqués
+    interval: 1m
+    input_series:
+      - {series: titan_payments_stuck, values: "0 0 3 3 3 3"}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: PaymentsStuck, exp_alerts: []}
+      - eval_time: 4m
+        alertname: PaymentsStuck
+        exp_alerts:
+          - exp_labels: {severity: critical, service: payment-processor}
+            exp_annotations: {summary: "3 paiements en attente depuis plus de 5 minutes", runbook: RB-04-payments-stuck}
+  - name: retard Kafka additionné sur toutes les partitions
+    interval: 1m
+    input_series:
+      - {series: 'kafka_consumergroup_lag{consumergroup="titan-settlement",topic="payments.requested",partition="0"}', values: "600x10"}
+      - {series: 'kafka_consumergroup_lag{consumergroup="titan-settlement",topic="payments.requested",partition="1"}', values: "600x10"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: KafkaConsumerLag
+        exp_alerts:
+          - exp_labels: {severity: warning, service: kafka, consumergroup: titan-settlement, topic: payments.requested}
+            exp_annotations: {summary: "Retard de 1200 messages sur payments.requested", runbook: RB-05-kafka-lag}

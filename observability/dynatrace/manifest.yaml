@@ -1,0 +1,8 @@
+manifestVersion: "1.0"
+projects: [{name: titan, path: .}]
+environmentGroups:
+  - name: production
+    environments:
+      - name: prod
+        url: {type: environment, value: DT_URL}
+        auth: {token: {name: DT_API_TOKEN}}

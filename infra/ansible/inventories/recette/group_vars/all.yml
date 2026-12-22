@@ -1,0 +1,6 @@
+# Les secrets viennent d'ansible-vault (group_vars/vault.yml) : voir vault.example.yml.
+titan_registry: artifactory.example.com/titan-docker
+titan_version: "1.0.0"
+titan_db_host: pg.recette.example.com
+titan_kafka_bootstrap: kafka.recette.example.com:9092
+hardening_ssh_users: [ansible, prodeng]

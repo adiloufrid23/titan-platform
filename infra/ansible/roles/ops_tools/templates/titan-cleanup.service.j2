@@ -1,0 +1,10 @@
+[Unit]
+Description=TITAN - compression et purge des logs
+
+[Service]
+Type=oneshot
+ExecStart={{ ops_tools_home }}/scripts/disk_cleanup.sh {{ ops_tools_log_dir }} --apply
+ProtectSystem=strict
+ReadWritePaths={{ ops_tools_log_dir }}
+PrivateTmp=yes
+NoNewPrivileges=yes

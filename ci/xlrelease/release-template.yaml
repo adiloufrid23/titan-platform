@@ -1,0 +1,42 @@
+# Template XL Release (releases as code) : xl apply -f release-template.yaml
+apiVersion: xl-release/v1
+kind: Templates
+metadata: {home: TITAN}
+spec:
+  - name: Mise en production TITAN
+    description: Du paquet testé à la production, avec validation du changement et retour arrière.
+    variables:
+      - {type: xlrelease.StringVariable, name: version, label: Version, required: true}
+      - {type: xlrelease.StringVariable, name: change, label: Numéro de changement ServiceNow, required: true, showOnReleaseStart: true}
+    phases:
+      - phase: Recette
+        tasks:
+          - name: Déployer en recette
+            type: xldeploy.Deploy
+            server: XL Deploy
+            deploymentPackage: Applications/TITAN/titan-platform/${version}
+            deploymentEnvironment: Environments/TITAN/Recette
+          - {name: "Tests de bout en bout", type: jenkins.Build, jenkinsServer: Jenkins, jobName: titan-e2e}
+      - phase: Validation
+        tasks:
+          - name: Changement ServiceNow approuvé
+            type: servicenow.CheckStatus
+            servicenowServer: ServiceNow
+            tableName: change_request
+            changeRequestNumber: ${change}
+          - name: Go / No-Go
+            type: xlrelease.GateTask
+            team: Responsables de production
+            conditions:
+              - {title: Sauvegarde de moins de 24 h et restauration testée}
+              - {title: Aucun incident critique ouvert}
+              - {title: Hors fenêtre du batch de fin de journée (01h30 - 04h30)}
+      - phase: Production
+        tasks:
+          - name: Déployer en production
+            type: xldeploy.Deploy
+            server: XL Deploy
+            deploymentPackage: Applications/TITAN/titan-platform/${version}
+            deploymentEnvironment: Environments/TITAN/Production
+            rollbackOnFailure: true
+          - {name: "Surveiller les SLO pendant 30 minutes", type: xlrelease.Task, team: Astreinte}

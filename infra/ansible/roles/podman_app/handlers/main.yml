@@ -1,0 +1,7 @@
+- name: Redémarrer les services
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.service"
+    daemon_reload: true
+    state: restarted
+  loop: "{{ podman_app_services }}"
+  loop_control: {label: "{{ item.name }}"}

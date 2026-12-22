@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: titan
+  labels: {pod-security.kubernetes.io/enforce: restricted, pod-security.kubernetes.io/warn: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: titan}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payment-api, labels: {app.kubernetes.io/name: payment-api, titan.io/scrape: "true"}}
+spec:
+  selector: {app.kubernetes.io/name: payment-api}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payment-processor, labels: {app.kubernetes.io/name: payment-processor, titan.io/scrape: "true"}}
+spec:
+  selector: {app.kubernetes.io/name: payment-processor}
+  ports: [{name: metrics, port: 9100, targetPort: metrics}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tcp-gateway, labels: {app.kubernetes.io/name: tcp-gateway}}
+spec:
+  selector: {app.kubernetes.io/name: tcp-gateway}
+  ports: [{name: tcp, port: 7000, targetPort: tcp}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: payment-api}
+spec: {minAvailable: 1, selector: {matchLabels: {app.kubernetes.io/name: payment-api}}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: payment-processor}
+spec: {minAvailable: 1, selector: {matchLabels: {app.kubernetes.io/name: payment-processor}}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: tcp-gateway}
+spec: {minAvailable: 1, selector: {matchLabels: {app.kubernetes.io/name: tcp-gateway}}}

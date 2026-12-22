@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-api
+  labels: {app.kubernetes.io/name: payment-api}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app.kubernetes.io/name: payment-api}}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: payment-api, titan.io/db-client: "true"}
+    spec:
+      serviceAccountName: titan
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app.kubernetes.io/name: payment-api}}
+      containers:
+        - name: app
+          image: titan/payment-api
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: titan-app, key: DATABASE_URL}}}
+            - {name: API_KEY, valueFrom: {secretKeyRef: {name: titan-app, key: API_KEY}}}
+            - {name: LOG_LEVEL, valueFrom: {configMapKeyRef: {name: titan-config, key: LOG_LEVEL}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {memory: 256Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          # Laisse le temps au Service de retirer le pod avant l'arrêt : aucune requête perdue.
+          lifecycle: {preStop: {exec: {command: [sleep, "5"]}}}
+          startupProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 2, failureThreshold: 30}
+          # La vivacité ignore la base : redémarrer le pod ne réparerait pas PostgreSQL.
+          livenessProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 10}
+          readinessProbe: {httpGet: {path: /health/ready, port: http}, periodSeconds: 5, timeoutSeconds: 3}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-processor
+  labels: {app.kubernetes.io/name: payment-processor}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app.kubernetes.io/name: payment-processor}}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: payment-processor, titan.io/db-client: "true", titan.io/kafka-client: "true"}
+    spec:
+      serviceAccountName: titan
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app.kubernetes.io/name: payment-processor}}
+      containers:
+        - name: app
+          image: titan/payment-processor
+          ports: [{name: metrics, containerPort: 9100}]
+          env:
+            - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: titan-app, key: DATABASE_URL}}}
+            - {name: KAFKA_BOOTSTRAP, valueFrom: {configMapKeyRef: {name: titan-config, key: KAFKA_BOOTSTRAP}}}
+            - {name: KAFKA_REPLICATION, valueFrom: {configMapKeyRef: {name: titan-config, key: KAFKA_REPLICATION}}}
+            - {name: LOG_LEVEL, valueFrom: {configMapKeyRef: {name: titan-config, key: LOG_LEVEL}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {memory: 256Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /metrics, port: metrics}, periodSeconds: 2, failureThreshold: 30}
+          livenessProbe: {httpGet: {path: /metrics, port: metrics}, periodSeconds: 10}
+          readinessProbe: {httpGet: {path: /metrics, port: metrics}, periodSeconds: 5}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tcp-gateway
+  labels: {app.kubernetes.io/name: tcp-gateway}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app.kubernetes.io/name: tcp-gateway}}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: tcp-gateway, titan.io/api-client: "true"}
+    spec:
+      serviceAccountName: titan
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app.kubernetes.io/name: tcp-gateway}}
+      containers:
+        - name: app
+          image: titan/tcp-gateway
+          ports: [{name: tcp, containerPort: 7000}]
+          env:
+            - {name: API_URL, value: "http://payment-api:8080"}
+            - {name: API_KEY, valueFrom: {secretKeyRef: {name: titan-app, key: API_KEY}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 128Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          livenessProbe: {tcpSocket: {port: tcp}, periodSeconds: 10}
+          readinessProbe: {tcpSocket: {port: tcp}, periodSeconds: 5}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]

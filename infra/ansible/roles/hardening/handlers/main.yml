@@ -1,0 +1,13 @@
+- name: Recharger sysctl
+  ansible.builtin.command: sysctl --system
+  changed_when: true
+
+- name: Recharger sshd
+  ansible.builtin.service:
+    name: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
+    state: reloaded
+
+- name: Redémarrer journald
+  ansible.builtin.service:
+    name: systemd-journald
+    state: restarted

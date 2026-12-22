@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "name": "{{ .name }}",
+  "metricName": "titan_api_availability",
+  "metricExpression": "(100)*(builtin:service.errors.server.successCount:splitBy())/(builtin:service.requestCount.server:splitBy())",
+  "evaluationType": "AGGREGATE",
+  "filter": "type(SERVICE),entityName.equals(payment-api)",
+  "evaluationWindow": "-30d",
+  "targetSuccess": 99.9,
+  "targetWarning": 99.95,
+  "errorBudgetBurnRate": {"burnRateVisualizationEnabled": true, "fastBurnThreshold": 14.4}
+}

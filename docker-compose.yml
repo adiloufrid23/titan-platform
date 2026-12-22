@@ -1,0 +1,239 @@
+name: titan
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # Les logs JSON partent vers Logstash en GELF ; `docker compose logs` continue de fonctionner.
+  logging: &gelf
+    driver: gelf
+    options:
+      gelf-address: udp://127.0.0.1:12201
+      tag: "{{.Name}}"
+
+x-python-build: &python-image
+  PYTHON_IMAGE: ${DOCKER_MIRROR:-docker.io}/library/python:3.12-slim
+
+services:
+  postgres:
+    image: ${DOCKER_MIRROR:-docker.io}/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: titan
+      POSTGRES_USER: titan_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lancez make env}
+    command: [postgres, -c, shared_buffers=256MB, -c, max_connections=100, -c, log_min_duration_statement=500, -c, idle_in_transaction_session_timeout=60s, -c, shared_preload_libraries=pg_stat_statements]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      # -h : pendant l'initialisation le serveur n'écoute que sur le socket local.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, titan_owner, -d, titan]
+      interval: 5s
+      retries: 20
+
+  db-migrate:
+    image: ${DOCKER_MIRROR:-docker.io}/library/postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGDATABASE: titan
+      PGUSER: titan_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD}
+    volumes: ["./database/postgres:/db:ro"]
+    entrypoint: [bash, -ec, "bash /db/migrate.sh /db/migrations && bash /db/create_logins.sh"]
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  kafka:
+    image: ${DOCKER_MIRROR:-docker.io}/apache/kafka:3.8.0
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    volumes: [kafkadata:/var/lib/kafka/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  payment-api:
+    <<: *app
+    build: {context: services/payment-api, args: *python-image}
+    image: titan/payment-api:${TAG:-dev}
+    environment:
+      DATABASE_URL: postgresql://titan_svc:${APP_DB_PASSWORD}@postgres:5432/titan
+      API_KEY: ${API_KEY}
+    networks: [front, data, obs]
+    depends_on:
+      db-migrate: {condition: service_completed_successfully}
+
+  payment-processor:
+    <<: *app
+    build: {context: services/payment-processor, args: *python-image}
+    image: titan/payment-processor:${TAG:-dev}
+    environment:
+      DATABASE_URL: postgresql://titan_svc:${APP_DB_PASSWORD}@postgres:5432/titan
+      KAFKA_BOOTSTRAP: kafka:9092
+    networks: [data, obs]
+    depends_on:
+      db-migrate: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
+
+  tcp-gateway:
+    <<: *app
+    build: {context: services/tcp-gateway, args: *python-image}
+    image: titan/tcp-gateway:${TAG:-dev}
+    environment: {API_URL: "http://payment-api:8080", API_KEY: "${API_KEY}"}
+    ports: ["127.0.0.1:7000:7000"]
+    networks: [front]
+    depends_on: [payment-api]
+
+  apache:
+    image: ${DOCKER_MIRROR:-docker.io}/library/httpd:2.4-alpine
+    restart: unless-stopped
+    volumes:
+      - ./deploy/apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - ./deploy/apache/certs:/certs:ro
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:8443:8443"]
+    networks: [front]
+    logging: *gelf
+    depends_on: [payment-api]
+
+  itsm-mock:
+    <<: *app
+    build: {context: services/itsm-mock, args: *python-image}
+    image: titan/itsm-mock:${TAG:-dev}
+    ports: ["127.0.0.1:8090:8090"]
+    networks: [obs]
+
+  itsm-bridge:
+    <<: *app
+    build: {context: aiops, args: *python-image}
+    image: titan/aiops:${TAG:-dev}
+    command: [python, -m, titan_aiops.bridge]
+    environment:
+      ITSM_URL: http://itsm-mock:8090
+      ITSM_USER: titan
+      ITSM_PASSWORD: titan-demo # identifiant public du simulateur
+    networks: [obs]
+    depends_on: [itsm-mock]
+
+  prometheus:
+    image: ${DOCKER_MIRROR:-docker.io}/prom/prometheus:v2.55.0
+    restart: unless-stopped
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=15d]
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [obs]
+
+  alertmanager:
+    image: ${DOCKER_MIRROR:-docker.io}/prom/alertmanager:v0.27.0
+    restart: unless-stopped
+    command: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/tmp]
+    volumes: ["./observability/alertmanager:/etc/alertmanager:ro"]
+    ports: ["127.0.0.1:9093:9093"]
+    networks: [obs]
+
+  grafana:
+    image: ${DOCKER_MIRROR:-docker.io}/grafana/grafana:11.3.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [obs]
+
+  postgres-exporter:
+    image: ${DOCKER_MIRROR:-docker.io}/prometheuscommunity/postgres-exporter:v0.15.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/titan?sslmode=disable
+      DATA_SOURCE_USER: titan_ro
+      DATA_SOURCE_PASS: ${READONLY_DB_PASSWORD}
+    networks: [data, obs]
+    depends_on:
+      db-migrate: {condition: service_completed_successfully}
+
+  kafka-exporter:
+    image: ${DOCKER_MIRROR:-docker.io}/danielqsj/kafka-exporter:v1.8.0
+    restart: unless-stopped
+    command: [--kafka.server=kafka:9092]
+    networks: [data, obs]
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  opensearch:
+    image: ${DOCKER_MIRROR:-docker.io}/opensearchproject/opensearch:2.17.1
+    restart: unless-stopped
+    profiles: [logs]
+    environment:
+      discovery.type: single-node
+      # Poste local uniquement ; TLS et authentification actifs côté Kubernetes.
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms768m -Xmx768m
+    volumes: [osdata:/usr/share/opensearch/data]
+    ports: ["127.0.0.1:9200:9200"]
+    networks: [obs]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fs 'localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  opensearch-init:
+    image: ${DOCKER_MIRROR:-docker.io}/opensearchproject/opensearch:2.17.1
+    profiles: [logs]
+    volumes: ["./observability/opensearch:/init:ro"]
+    entrypoint: [bash, /init/init.sh, "http://opensearch:9200"]
+    networks: [obs]
+    depends_on:
+      opensearch: {condition: service_healthy}
+
+  logstash:
+    image: ${DOCKER_MIRROR:-docker.io}/opensearchproject/logstash-oss-with-opensearch-output-plugin:8.9.0
+    restart: unless-stopped
+    profiles: [logs]
+    environment:
+      LS_JAVA_OPTS: -Xms512m -Xmx512m
+      OPENSEARCH_URL: http://opensearch:9200
+    volumes: ["./observability/logstash/pipeline:/usr/share/logstash/pipeline:ro"]
+    ports: ["127.0.0.1:12201:12201/udp"]
+    networks: [obs]
+    depends_on:
+      opensearch-init: {condition: service_completed_successfully}
+
+networks:
+  front: {}
+  data: {internal: true}
+  obs: {}
+
+volumes:
+  pgdata: {}
+  kafkadata: {}
+  promdata: {}
+  osdata: {}

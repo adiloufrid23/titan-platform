@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: titan
+resources: [../recette, scaling.yaml]
+configMapGenerator:
+  - {name: titan-config, behavior: merge, literals: ["KAFKA_BOOTSTRAP=kafka.prod.example.com:9092", LOG_LEVEL=INFO, KAFKA_REPLICATION=3]}
+patches:
+  # Le HPA pilote le nombre de réplicas : sans ce retrait, chaque déploiement l'écraserait.
+  - target: {kind: Deployment, name: "payment-(api|processor)"}
+    patch: |-
+      - {op: remove, path: /spec/replicas}

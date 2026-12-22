@@ -1,0 +1,4 @@
+nagios_etc: /etc/nagios4
+nagios_plugins: /usr/local/lib/titan/nagios
+nagios_source: "{{ playbook_dir }}/../../observability/nagios"
+nagios_install: true

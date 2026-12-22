@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: titan
+resources: [../../base, external-secrets.yaml]
+# Le pipeline remplace le tag par le SHA du commit : `kustomize edit set image`.
+images:
+  - {name: docker.io/library/postgres, newName: artifactory.example.com/docker-remote/library/postgres, newTag: 16-alpine}
+  - {name: titan/payment-api, newName: artifactory.example.com/titan-docker/payment-api, newTag: 0.0.0-placeholder}
+  - {name: titan/payment-processor, newName: artifactory.example.com/titan-docker/payment-processor, newTag: 0.0.0-placeholder}
+  - {name: titan/tcp-gateway, newName: artifactory.example.com/titan-docker/tcp-gateway, newTag: 0.0.0-placeholder}
+configMapGenerator:
+  - {name: titan-config, behavior: merge, literals: ["KAFKA_BOOTSTRAP=kafka.recette.example.com:9092", LOG_LEVEL=DEBUG]}

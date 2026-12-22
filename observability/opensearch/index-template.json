@@ -1,0 +1,21 @@
+{
+  "index_patterns": ["titan-logs-*"],
+  "template": {
+    "settings": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "5s"},
+    "mappings": {
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "service": {"type": "keyword"},
+        "level": {"type": "keyword"},
+        "correlation_id": {"type": "keyword"},
+        "payment_id": {"type": "keyword"},
+        "route": {"type": "keyword"},
+        "outcome": {"type": "keyword"},
+        "status": {"type": "integer", "ignore_malformed": true},
+        "duration_ms": {"type": "float"},
+        "message": {"type": "text"},
+        "stack_trace": {"type": "text"}
+      }
+    }
+  }
+}

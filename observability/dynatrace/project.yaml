@@ -1,0 +1,8 @@
+# Monitoring as code avec Monaco : monaco deploy manifest.yaml
+configs:
+  - id: titan-availability-slo
+    type: {settings: {schema: "builtin:monitoring.slo", scope: environment}}
+    config: {name: TITAN API disponibilité, template: slo/availability.json}
+  - id: titan-stuck-payments
+    type: {settings: {schema: "builtin:anomaly-detection.metric-events", scope: environment}}
+    config: {name: TITAN paiements bloqués, template: slo/stuck-payments.json}
