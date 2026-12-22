@@ -224,6 +224,12 @@ services:
     volumes: ["./observability/logstash/pipeline:/usr/share/logstash/pipeline:ro"]
     ports: ["127.0.0.1:12201:12201/udp"]
     networks: [obs]
+    healthcheck:
+      # GELF passe en UDP : tout log émis avant que le pipeline écoute est perdu.
+      test: [CMD-SHELL, "curl -fs localhost:9600/_node/pipelines/main"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
     depends_on:
       opensearch-init: {condition: service_completed_successfully}
 

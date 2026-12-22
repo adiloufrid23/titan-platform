@@ -12,7 +12,7 @@ up: env ## Démarre le coeur : API, Kafka, PostgreSQL, supervision, ITSM
 	$(DC) up -d --build --wait --wait-timeout 240 payment-api payment-processor tcp-gateway itsm-mock itsm-bridge
 	$(DC) up -d
 up-all: up ## Démarre aussi OpenSearch et Logstash (8 Go de RAM conseillés)
-	$(DC) --profile logs up -d
+	$(DC) --profile logs up -d --wait --wait-timeout 240 logstash
 down: ## Arrête tout, garde les données
 	$(DC) --profile logs down
 destroy: ## Arrête tout et EFFACE les données locales
