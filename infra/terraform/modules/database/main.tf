@@ -34,6 +34,8 @@ resource "google_sql_database_instance" "main" {
         log_connections                     = "on"
         log_disconnections                  = "on"
         log_checkpoints                     = "on"
+        log_statement                       = "ddl"
+        log_error_verbosity                 = "default"
         "cloudsql.enable_pgaudit"           = "on"
         "pgaudit.log"                       = "ddl,role"
         idle_in_transaction_session_timeout = "60000"

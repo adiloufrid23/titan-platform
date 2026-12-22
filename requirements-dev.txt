@@ -4,8 +4,10 @@ pyspark>=4.0,<5
 pytest>=8,<10
 httpx2>=2
 httpx>=0.28
-ruff>=0.8
-yamllint>=1.35
+# Analyseurs figés : une nouvelle version peut ajouter des règles et casser la CI sans changement de code.
+ruff==0.17.8
+yamllint==1.38.0
 ansible-core>=2.18
-ansible-lint>=25
-checkov>=3.2
+ansible-lint==26.11.1
+checkov==3.4.15; python_version < "3.13"
+checkov==3.1.47; python_version >= "3.13"
