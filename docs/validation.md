@@ -17,6 +17,7 @@ Ce qui a été réellement exécuté, et ce qui ne l'a pas été. À tenir à jo
 | Kubernetes | Manifestes acceptés par un API server 1.31 (validation serveur), pods conformes au profil `restricted` |
 | Terraform | `validate` sur les deux environnements, Checkov avec exceptions justifiées |
 | Ansible | ansible-lint profil production ; rôles `hardening`, `ops_tools` et `nagios` appliqués dans un conteneur Ubuntu 24.04, second passage sans changement |
+| GitHub Actions | Pipeline complet : analyse, tests unitaires, Terraform, bout en bout et pannes sur une machine vierge |
 | Nagios | Configuration validée par Nagios 4.4.6 |
 
 ## Vérifié partiellement
@@ -34,6 +35,6 @@ Ce qui a été réellement exécuté, et ce qui ne l'a pas été. À tenir à jo
 
 ## Jamais exécuté, faute d'accès ou de licence
 
-Oracle (SQL et PL/SQL), déploiement GCP réel (`terraform plan` et `apply`), pipelines GitLab CI, Jenkins et GitHub Actions,
+Oracle (SQL et PL/SQL), déploiement GCP réel (`terraform plan` et `apply`), pipelines GitLab CI et Jenkins,
 XL Deploy, XL Release, Artifactory, Dynatrace, et les vrais ServiceNow et Jira (remplacés par un simulateur).
 Ces fichiers sont écrits d'après la documentation des produits : s'attendre à des ajustements au premier branchement.

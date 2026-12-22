@@ -1,5 +1,7 @@
 # TITAN - plateforme de paiements et son ingénierie de production
 
+[![ci](https://github.com/adiloufrid23/titan-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/adiloufrid23/titan-platform/actions/workflows/ci.yml)
+
 Une chaîne de paiement bancaire fictive, et surtout tout ce qu'il faut pour **l'exploiter** : déploiement,
 supervision, astreinte, sauvegardes, batchs de nuit, sécurité, tests de panne et assistance par IA.
 
