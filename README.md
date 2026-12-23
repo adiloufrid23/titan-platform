@@ -5,6 +5,8 @@
 Une chaîne de paiement bancaire fictive, et surtout tout ce qu'il faut pour **l'exploiter** : déploiement,
 supervision, astreinte, sauvegardes, batchs de nuit, sécurité, tests de panne et assistance par IA.
 
+[![Voir la vidéo de présentation de TITAN, 2 min 43](docs/images/video.png)](docs/video/titan.mp4)
+
 ```mermaid
 flowchart LR
   C[Client REST] -->|HTTPS| AP[Apache TLS] --> API[payment-api]
